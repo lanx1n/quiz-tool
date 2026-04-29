@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quiz 练习系统</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ["Inter", "ui-sans-serif", "system-ui", "PingFang SC", "Microsoft YaHei", "sans-serif"],
+            serif: ["Georgia", "Times New Roman", "Songti SC", "SimSun", "serif"]
+          },
+          keyframes: {
+            shake: {
+              "0%, 100%": { transform: "translateX(0)" },
+              "20%": { transform: "translateX(-8px)" },
+              "40%": { transform: "translateX(8px)" },
+              "60%": { transform: "translateX(-5px)" },
+              "80%": { transform: "translateX(5px)" }
+            },
+            fadeUp: {
+              "0%": { opacity: "0", transform: "translateY(10px)" },
+              "100%": { opacity: "1", transform: "translateY(0)" }
+            }
+          },
+          animation: {
+            shake: "shake 360ms ease-in-out",
+            fadeUp: "fadeUp 260ms ease-out both"
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="min-h-screen transition-colors duration-300">
+  <div class="app-shell flex min-h-screen">
+    <aside class="sidebar hidden w-80 shrink-0 border-r px-4 py-5 lg:flex lg:flex-col">
+      <section class="paper-sheet blue-wash p-4">
+        <h2 class="font-serif text-2xl font-bold">导入题目</h2>
+        <p class="mt-2 text-sm leading-6 muted-text">粘贴 JSON 数组，保存为新习题册，或追加进现有习题册。</p>
+        <textarea id="importTextarea" class="text-import mt-4 p-3" spellcheck="false" placeholder='[
+  {
+    "id": 1,
+    "type": "multiple",
+    "question": "示例问题：Web 的标准是什么？",
+    "options": ["HTML", "JSON", "XML", "YAML"],
+    "answer": "HTML",
+    "explanation": "HTML 是 Web 的核心标准。"
+  }
+]'></textarea>
+        <label class="mt-3 block text-sm font-black" for="saveTargetSelect">保存到</label>
+        <select id="saveTargetSelect" class="paper-input mt-2 w-full px-3 py-3 text-sm font-bold"></select>
+        <label class="mt-3 block text-sm font-black" for="workbookNameInput">新习题册名称</label>
+        <input id="workbookNameInput" class="paper-input mt-2 w-full px-3 py-3 text-sm font-bold" type="text" placeholder="例如：因果推断 Week 1" />
+        <div class="mt-3 grid grid-cols-2 gap-2">
+          <button id="importBtn" class="paper-btn primary-btn px-3 py-3 text-sm font-black" type="button">载入题目</button>
+          <button id="clearImportBtn" class="paper-btn px-3 py-3 text-sm font-black" type="button">清空文本</button>
+        </div>
+      </section>
+
+      <section class="paper-sheet mt-4 p-4">
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="font-serif text-2xl font-bold">习题册</h2>
+          <button id="darkToggle" class="paper-btn px-3 py-2 text-sm font-black" type="button">夜间</button>
+        </div>
+        <p id="activeWorkbookLabel" class="mt-2 text-sm leading-6 muted-text"></p>
+        <div id="workbookList" class="mt-3 grid gap-2"></div>
+      </section>
+
+      <div class="my-5 h-px divider"></div>
+      <p class="mb-3 font-serif text-xl font-bold">题目索引</p>
+      <nav id="sideNav" class="grid grid-cols-4 gap-2 overflow-y-auto pr-1" aria-label="题目导航"></nav>
+    </aside>
+
+    <main class="flex min-w-0 flex-1 flex-col">
+      <header class="mobile-header sticky top-0 z-20 border-b px-4 py-3 backdrop-blur lg:hidden">
+        <details class="paper-sheet blue-wash p-3">
+          <summary class="cursor-pointer font-serif text-xl font-bold">导入题目与习题册</summary>
+          <p class="mt-2 text-sm leading-6 muted-text">粘贴 JSON 数组后载入。</p>
+          <textarea id="importTextareaMobile" class="text-import mt-3 p-3" spellcheck="false" placeholder='[
+  {
+    "id": 1,
+    "type": "multiple",
+    "question": "示例问题：Web 的标准是什么？",
+    "options": ["HTML", "JSON", "XML", "YAML"],
+    "answer": "HTML",
+    "explanation": "HTML 是 Web 的核心标准。"
+  }
+]'></textarea>
+          <label class="mt-3 block text-sm font-black" for="saveTargetSelectMobile">保存到</label>
+          <select id="saveTargetSelectMobile" class="paper-input mt-2 w-full px-3 py-3 text-sm font-bold"></select>
+          <label class="mt-3 block text-sm font-black" for="workbookNameInputMobile">新习题册名称</label>
+          <input id="workbookNameInputMobile" class="paper-input mt-2 w-full px-3 py-3 text-sm font-bold" type="text" placeholder="例如：因果推断 Week 1" />
+          <div class="mt-3 grid grid-cols-3 gap-2">
+            <button id="importBtnMobile" class="paper-btn primary-btn px-3 py-3 text-sm font-black" type="button">载入</button>
+            <button id="clearImportBtnMobile" class="paper-btn px-3 py-3 text-sm font-black" type="button">清空</button>
+            <button id="darkToggleMobile" class="paper-btn px-3 py-3 text-sm font-black" type="button">夜间</button>
+          </div>
+        </details>
+        <nav id="mobileNav" class="mt-3 flex gap-2 overflow-x-auto pb-1" aria-label="移动端题目导航"></nav>
+      </header>
+
+      <section class="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-6 sm:px-6 lg:px-8">
+        <div id="toast" class="pointer-events-none fixed left-1/2 top-5 z-50 hidden w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 rounded-md border px-4 py-3 text-sm font-semibold"></div>
+
+        <div id="quizView" class="flex flex-1 flex-col">
+          <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p id="quizMeta" class="text-sm font-bold muted-text"></p>
+              <h1 class="mt-1 font-serif text-3xl font-bold sm:text-4xl">Quiz 练习系统</h1>
+            </div>
+            <button id="resetBtn" class="paper-btn px-4 py-3 text-sm font-black" type="button">清空进度</button>
+          </div>
+
+          <div id="questionCard" class="paper-sheet mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center p-5 transition-colors duration-300 sm:p-8 lg:p-10">
+            <div class="mb-6 flex items-center justify-between gap-3">
+              <span id="typeBadge" class="status-pill px-4 py-2 text-sm font-black"></span>
+              <span id="statusBadge" class="status-pill px-4 py-2 text-sm font-black"></span>
+            </div>
+            <h2 id="questionText" class="font-serif text-3xl font-bold leading-tight sm:text-4xl lg:text-5xl"></h2>
+            <div id="optionsWrap" class="mt-10 grid gap-4"></div>
+            <section id="explanationPanel" class="paper-sheet explanation-sheet mt-8 hidden border p-5 text-lg leading-8">
+              <p class="mb-2 font-serif text-xl font-bold success-text">解析</p>
+              <p id="explanationText"></p>
+            </section>
+          </div>
+
+          <div class="mt-6 flex items-center justify-between gap-3">
+            <button id="prevBtn" class="paper-btn px-5 py-4 text-base font-black disabled:cursor-not-allowed disabled:opacity-40" type="button">上一题</button>
+            <div class="min-w-0 flex-1">
+              <div class="progress-track h-3 overflow-hidden">
+                <div id="progressBar" class="progress-fill h-full transition-all duration-300"></div>
+              </div>
+              <p id="progressText" class="mt-2 text-center text-sm font-bold muted-text"></p>
+            </div>
+            <button id="nextBtn" class="paper-btn primary-btn px-5 py-4 text-base font-black disabled:cursor-not-allowed disabled:opacity-40" type="button">下一题</button>
+          </div>
+        </div>
+
+        <div id="resultView" class="hidden flex-1 py-8">
+          <div class="mx-auto w-full max-w-6xl">
+            <div class="mb-8">
+              <p class="text-sm font-bold muted-text">练习完成</p>
+              <h2 class="mt-2 font-serif text-4xl font-bold sm:text-5xl">结果报告</h2>
+            </div>
+            <div class="grid gap-4 md:grid-cols-3">
+              <div class="paper-sheet p-6">
+                <p class="text-sm font-bold muted-text">正确率</p>
+                <p id="accuracyText" class="mt-3 text-5xl font-black success-text"></p>
+              </div>
+              <div class="paper-sheet blue-wash p-6">
+                <p class="text-sm font-bold muted-text">已答题</p>
+                <p id="answeredText" class="mt-3 text-5xl font-black"></p>
+              </div>
+              <div class="paper-sheet p-6">
+                <p class="text-sm font-bold muted-text">错题数</p>
+                <p id="wrongText" class="mt-3 text-5xl font-black danger-text"></p>
+              </div>
+            </div>
+
+            <div class="paper-sheet mt-6 p-5">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <h3 class="font-serif text-2xl font-bold">错题列表</h3>
+                <div class="flex flex-wrap gap-3">
+                  <button id="retryWrongBtn" class="paper-btn danger-btn px-5 py-3 text-sm font-black" type="button">重练错题</button>
+                  <button id="backToQuizBtn" class="paper-btn px-5 py-3 text-sm font-black" type="button">返回练习</button>
+                </div>
+              </div>
+              <div id="wrongList" class="mt-5 grid gap-3"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="clearModal" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <section class="paper-sheet w-full max-w-xl p-5">
+      <h2 class="font-serif text-3xl font-bold">清空文本前</h2>
+      <p class="mt-2 leading-7 muted-text">这段文本可以直接丢弃，也可以先保存为新习题册，或追加到已有习题册。</p>
+      <label class="mt-4 block text-sm font-black" for="clearWorkbookName">新习题册名称</label>
+      <input id="clearWorkbookName" class="paper-input mt-2 w-full px-3 py-3 text-sm font-bold" type="text" placeholder="例如：期末复习错题" />
+      <label class="mt-4 block text-sm font-black" for="clearWorkbookTarget">追加到</label>
+      <select id="clearWorkbookTarget" class="paper-input mt-2 w-full px-3 py-3 text-sm font-bold"></select>
+      <div class="mt-5 grid gap-2 sm:grid-cols-2">
+        <button id="clearSaveNewBtn" class="paper-btn primary-btn px-4 py-3 text-sm font-black" type="button">保存为新习题册</button>
+        <button id="clearAppendBtn" class="paper-btn px-4 py-3 text-sm font-black" type="button">加入现有习题册</button>
+        <button id="clearDiscardBtn" class="paper-btn danger-btn px-4 py-3 text-sm font-black" type="button">不保留，直接清空</button>
+        <button id="clearCancelBtn" class="paper-btn px-4 py-3 text-sm font-black" type="button">取消</button>
+      </div>
+    </section>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
